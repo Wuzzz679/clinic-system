@@ -7,16 +7,38 @@ $in    = input();
 $name  = clean($in['full_name'] ?? '');
 $email = strtolower(trim((string) ($in['email'] ?? '')));
 $pass  = (string) ($in['password'] ?? '');
+$role  = (string) ($in['role'] ?? 'patient'); 
+
+// Ensure the role is strictly 'patient' or 'doctor'
+if (!in_array($role, ['patient', 'doctor'])) {
+    $role = 'patient';
+}
 
 if (mb_strlen($name) < 2 || mb_strlen($name) > 100) respond(['error' => 'Name must be 2 to 100 characters.'], 422);
 if (!filter_var($email, FILTER_VALIDATE_EMAIL))      respond(['error' => 'Enter a valid email address.'], 422);
 if (strlen($pass) < 8)                               respond(['error' => 'Password must be at least 8 characters.'], 422);
 
 try {
-    $stmt = db()->prepare('INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)');
-    $stmt->execute([$name, $email, password_hash($pass, PASSWORD_DEFAULT)]);
+    db()->beginTransaction();
+
+    // 1. Insert into users table
+    $stmt = db()->prepare('INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, ?)');
+    $stmt->execute([$name, $email, password_hash($pass, PASSWORD_DEFAULT), $role]);
+    
+    $newUserId = db()->lastInsertId();
+
+    // 2. Insert into doctors table if they are a doctor
+    if ($role === 'doctor') {
+        $docStmt = db()->prepare('INSERT INTO doctors (id, full_name, specialty) VALUES (?, ?, ?)');
+        $docStmt->execute([$newUserId, $name, 'General Practice']);
+    }
+
+    db()->commit();
+
 } catch (PDOException $e) {
+    db()->rollBack(); 
     if ($e->getCode() === '23000') respond(['error' => 'That email is already registered.'], 409);
-    throw $e;
+    respond(['error' => 'Database Error: ' . $e->getMessage()], 500); 
 }
+
 respond(['message' => 'Account created. You can log in now.'], 201);

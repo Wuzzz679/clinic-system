@@ -4,6 +4,20 @@ require __DIR__ . '/bootstrap.php';
 
 if (empty($_SESSION['user_id'])) respond(['user' => null]);
 
-$stmt = db()->prepare('SELECT id, full_name, email FROM users WHERE id = ?');
+// Added 'role' to the SELECT query
+$stmt = db()->prepare('SELECT id, full_name, email, role FROM users WHERE id = ?');
 $stmt->execute([$_SESSION['user_id']]);
-respond(['user' => $stmt->fetch() ?: null]);
+$user = $stmt->fetch();
+
+if (!$user) {
+    respond(['user' => null]);
+}
+
+respond([
+    'user' => [
+        'id' => (int) $user['id'],
+        'full_name' => $user['full_name'],
+        'email' => $user['email'],
+        'role' => $user['role'] // Added role to the response
+    ]
+]);

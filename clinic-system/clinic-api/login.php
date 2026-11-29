@@ -7,7 +7,8 @@ $in    = input();
 $email = strtolower(trim((string) ($in['email'] ?? '')));
 $pass  = (string) ($in['password'] ?? '');
 
-$stmt = db()->prepare('SELECT id, full_name, email, password_hash FROM users WHERE email = ?');
+// 1. Added 'role' to the SELECT query
+$stmt = db()->prepare('SELECT id, full_name, email, password_hash, role FROM users WHERE email = ?');
 $stmt->execute([$email]);
 $user = $stmt->fetch();
 
@@ -18,5 +19,13 @@ if (!$user || !password_verify($pass, $user['password_hash'])) {
 
 session_regenerate_id(true);   // prevents session fixation
 $_SESSION['user_id'] = (int) $user['id'];
+$_SESSION['role'] = $user['role']; // Store role in session for security
 
-respond(['user' => ['id' => (int) $user['id'], 'full_name' => $user['full_name'], 'email' => $user['email']]]);
+respond([
+    'user' => [
+        'id' => (int) $user['id'], 
+        'full_name' => $user['full_name'], 
+        'email' => $user['email'],
+        'role' => $user['role'] // 2. Added role to the response
+    ]
+]);

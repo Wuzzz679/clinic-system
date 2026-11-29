@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost/clinic-api',
+        target: 'http://localhost/clinic_system/clinic-system/clinic-system/clinic-api',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

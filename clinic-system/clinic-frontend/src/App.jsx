@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
+import DoctorDashboard from './DoctorDashboard.jsx';
 
 export default function App() {
-  const [user, setUser] = useState(undefined); // undefined = still checking the session
+  const [user, setUser] = useState(undefined);
 
   useEffect(() => {
-    api.get('me.php').then((d) => setUser(d.user)).catch(() => setUser(null));
+    api.get('me.php').then((d) => {
+      setUser(d.user);
+    }).catch(() => setUser(null));
   }, []);
 
   if (user === undefined) return <p className="center">Loading…</p>;
-  return user ? <Dashboard user={user} onLogout={() => setUser(null)} /> : <AuthPage onLogin={setUser} />;
+
+  if (!user) return <AuthPage onLogin={setUser} />;
+  
+  if (user.role === 'doctor') {
+    return <DoctorDashboard user={user} onLogout={() => setUser(null)} />;
+  }
+
+  return <Dashboard user={user} onLogout={() => setUser(null)} />;
 }
 
 function AuthPage({ onLogin }) {
@@ -24,7 +34,13 @@ function AuthPage({ onLogin }) {
     setMsg({ type: '', text: '' });
     try {
       if (mode === 'register') {
-        const d = await api.post('register.php', form);
+        // DIRECTLY grab the role from the dropdown at the exact moment of submission
+        const roleElement = document.querySelector('select[name="role"]');
+        const selectedRole = roleElement ? roleElement.value : 'patient';
+        
+        const payload = { ...form, role: selectedRole };
+        
+        const d = await api.post('register.php', payload); 
         setMsg({ type: 'ok', text: d.message });
         setMode('login');
       } else {
@@ -46,7 +62,15 @@ function AuthPage({ onLogin }) {
         <p className="sub">{mode === 'login' ? 'Log in to manage your visits.' : 'Create an account to book visits.'}</p>
         <form onSubmit={submit}>
           {mode === 'register' && (
-            <label>Full name<input name="full_name" value={form.full_name} onChange={change} required /></label>
+            <>
+              <label>Full name<input name="full_name" value={form.full_name} onChange={change} required /></label>
+              <label>I am a...
+                <select name="role" defaultValue="patient">
+                  <option value="patient">Patient</option>
+                  <option value="doctor">Doctor</option>
+                </select>
+              </label>
+            </>
           )}
           <label>Email<input name="email" type="email" value={form.email} onChange={change} required /></label>
           <label>Password<input name="password" type="password" minLength={8} value={form.password} onChange={change} required /></label>
@@ -69,7 +93,7 @@ function Dashboard({ user, onLogout }) {
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
   const [msg, setMsg] = useState({ type: '', text: '' });
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'book' | 'list' | 'doctors'
+  const [activeTab, setActiveTab] = useState('overview'); 
 
   const load = () => api.get('appointments.php').then((d) => setAppointments(d.appointments));
 
@@ -80,8 +104,10 @@ function Dashboard({ user, onLogout }) {
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
+  // THIS IS THE CORRECTED SUBMIT FUNCTION FOR THE DASHBOARD
   async function submit(e) {
     e.preventDefault();
+    setMsg({ type: '', text: '' });
     try {
       const d = editingId
         ? await api.put(`appointments.php?id=${editingId}`, form)
@@ -100,7 +126,7 @@ function Dashboard({ user, onLogout }) {
     setEditingId(a.id);
     setForm({ doctor_id: a.doctor_id, appointment_date: a.appointment_date, appointment_time: a.appointment_time, reason: a.reason, status: a.status });
     setMsg({ type: '', text: '' });
-    setActiveTab('book'); // Switch to form tab
+    setActiveTab('book'); 
   }
 
   async function remove(id) {
@@ -119,14 +145,12 @@ function Dashboard({ user, onLogout }) {
     onLogout();
   }
 
-  // Calculate Stats for the Overview
   const total = appointments.length;
   const scheduled = appointments.filter(a => a.status === 'Scheduled').length;
   const completed = appointments.filter(a => a.status === 'Completed').length;
   const cancelled = appointments.filter(a => a.status === 'Cancelled').length;
   const initials = user.full_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
 
-  // Data for the Overview Cards
   const upcoming = appointments
     .filter(a => a.status === 'Scheduled')
     .sort((a, b) => new Date(a.appointment_date) - new Date(b.appointment_date))[0];
@@ -137,7 +161,6 @@ function Dashboard({ user, onLogout }) {
 
   return (
     <div className="app-layout">
-      {/* SIDEBAR */}
       <aside className="sidebar">
         <div className="sidebar-brand">
           <div className="brand-icon">+</div>
@@ -170,7 +193,6 @@ function Dashboard({ user, onLogout }) {
         </div>
       </aside>
 
-      {/* MAIN CONTENT */}
       <main className="main-content">
         <header className="topbar">
           <div className="topbar-date">
@@ -185,7 +207,6 @@ function Dashboard({ user, onLogout }) {
 
         <div className="page-content">
           
-          {/* OVERVIEW TAB */}
           {activeTab === 'overview' && (
             <div className="tab-fade">
               <div className="page-header">
@@ -228,7 +249,6 @@ function Dashboard({ user, onLogout }) {
               </div>
 
               <div className="overview-grid">
-                {/* UPCOMING APPOINTMENTS */}
                 <div className="card">
                   <h2>Upcoming appointments</h2>
                   {upcoming ? (
@@ -253,7 +273,6 @@ function Dashboard({ user, onLogout }) {
                   )}
                 </div>
 
-                {/* RECENT ACTIVITY */}
                 <div className="card">
                   <h2>Recent activity</h2>
                   {recent.length > 0 ? (
@@ -307,7 +326,6 @@ function Dashboard({ user, onLogout }) {
             </div>
           )}
 
-          {/* BOOK/EDIT TAB */}
           {activeTab === 'book' && (
             <div className="tab-fade">
               <div className="page-header">
@@ -345,7 +363,6 @@ function Dashboard({ user, onLogout }) {
             </div>
           )}
 
-          {/* LIST TAB */}
           {activeTab === 'list' && (
             <div className="tab-fade">
               <div className="page-header">
@@ -387,7 +404,6 @@ function Dashboard({ user, onLogout }) {
             </div>
           )}
 
-          {/* DOCTORS TAB */}
           {activeTab === 'doctors' && (
             <div className="tab-fade">
               <div className="page-header">
