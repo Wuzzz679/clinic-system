@@ -1,0 +1,38 @@
+:root {
+  --bg: #f3f6f5; --ink: #14262b; --muted: #5a6e72; --line: #d5dfdd;
+  --primary: #1d6f72; --primary-dark: #155456; --danger: #b3382c; --ok: #1f7a46;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5; }
+h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 0 0 1rem; }
+.sub, small { color: var(--muted); }
+.center { text-align: center; margin-top: 4rem; }
+
+.auth { max-width: 380px; margin: 4rem auto; padding: 0 1rem; }
+.dash { max-width: 920px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.dash header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; margin-bottom: 1.5rem; }
+
+label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .9rem; }
+input, select { display: block; width: 100%; margin-top: .3rem; padding: .55rem .6rem; font: inherit; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 1rem; }
+.actions { grid-column: 1 / -1; display: flex; gap: 1rem; align-items: center; }
+
+button { font: inherit; cursor: pointer; }
+.primary { background: var(--primary); color: #fff; border: 0; border-radius: 4px; padding: .6rem 1.1rem; font-weight: 600; }
+.primary:hover { background: var(--primary-dark); }
+.link { background: none; border: 0; color: var(--primary); padding: .25rem; text-decoration: underline; }
+.link.danger { color: var(--danger); }
+
+.note { margin: .5rem 0 1rem; font-size: .9rem; }
+.note.error { color: var(--danger); } .note.ok { color: var(--ok); }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: left; padding: .6rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.row-actions { white-space: nowrap; }
+.badge { padding: .1rem .5rem; border-radius: 99px; font-size: .8rem; background: #e3eeee; }
+.badge.completed { background: #dcefe3; } .badge.cancelled { background: #f4dedb; }
