@@ -40,7 +40,8 @@ export default function DoctorDashboard({ user, onLogout }) {
         <div className="sidebar-brand">
           <div className="brand-icon">🩺</div>
           <div>
-            <h2>Dr. {user.full_name.split(' ').slice(-1)[0]}</h2>
+            {/* Removed the hardcoded "Dr." */}
+            <h2>{user.full_name}</h2>
             <p>Doctor Portal</p>
           </div>
         </div>
@@ -70,7 +71,7 @@ export default function DoctorDashboard({ user, onLogout }) {
           </div>
           <div className="topbar-user">
             <div className="avatar">{initials}</div>
-            <span>{user.full_name.toLowerCase()}</span>
+            <span style={{ textTransform: 'capitalize' }}>{user.full_name.toLowerCase()}</span>
             <button className="link logout-btn" onClick={logout}>Log out</button>
           </div>
         </header>
@@ -78,7 +79,8 @@ export default function DoctorDashboard({ user, onLogout }) {
         <div className="page-content">
           <div className="page-header">
             <div>
-              <h1>Welcome, Dr. {user.full_name}</h1>
+              {/* Removed the hardcoded "Dr." */}
+              <h1>Welcome, {user.full_name}</h1>
               <p className="sub">Manage your patient visits.</p>
             </div>
           </div>
@@ -109,7 +111,7 @@ export default function DoctorDashboard({ user, onLogout }) {
                         </td>
                         <td>{a.patient_name || 'Patient'}</td>
                         <td>{a.reason}</td>
-                        <td><span className={`badge ${a.status.toLowerCase()}`}>{a.status}</span></td>
+                        <td><span className={`badge ${(a.status || 'Scheduled').toLowerCase()}`}>{a.status || 'Scheduled'}</span></td>
                         <td className="row-actions">
                           {a.status === 'Scheduled' && (
                             <>

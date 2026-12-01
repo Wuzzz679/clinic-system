@@ -14,6 +14,14 @@ if (!in_array($role, ['patient', 'doctor'])) {
     $role = 'patient';
 }
 
+// AUTO-ADD "Dr." TO THE NAME IF THEY ARE A DOCTOR
+if ($role === 'doctor') {
+    // Check if the name already starts with "Dr" (case-insensitive)
+    if (strncasecmp($name, 'dr', 2) !== 0) {
+        $name = 'Dr. ' . $name;
+    }
+}
+
 if (mb_strlen($name) < 2 || mb_strlen($name) > 100) respond(['error' => 'Name must be 2 to 100 characters.'], 422);
 if (!filter_var($email, FILTER_VALIDATE_EMAIL))      respond(['error' => 'Enter a valid email address.'], 422);
 if (strlen($pass) < 8)                               respond(['error' => 'Password must be at least 8 characters.'], 422);
@@ -27,10 +35,10 @@ try {
     
     $newUserId = db()->lastInsertId();
 
-    // 2. Insert into doctors table if they are a doctor
+    // 2. Insert into doctors table (No specialty column)
     if ($role === 'doctor') {
-        $docStmt = db()->prepare('INSERT INTO doctors (id, full_name, specialty) VALUES (?, ?, ?)');
-        $docStmt->execute([$newUserId, $name, 'General Practice']);
+        $docStmt = db()->prepare('INSERT INTO doctors (id, full_name) VALUES (?, ?)');
+        $docStmt->execute([$newUserId, $name]);
     }
 
     db()->commit();

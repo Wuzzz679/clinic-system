@@ -34,10 +34,10 @@ function AuthPage({ onLogin }) {
     setMsg({ type: '', text: '' });
     try {
       if (mode === 'register') {
-        // DIRECTLY grab the role from the dropdown at the exact moment of submission
         const roleElement = document.querySelector('select[name="role"]');
         const selectedRole = roleElement ? roleElement.value : 'patient';
         
+        // Send the raw name - let PHP handle adding "Dr."
         const payload = { ...form, role: selectedRole };
         
         const d = await api.post('register.php', payload); 
@@ -104,7 +104,6 @@ function Dashboard({ user, onLogout }) {
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  // THIS IS THE CORRECTED SUBMIT FUNCTION FOR THE DASHBOARD
   async function submit(e) {
     e.preventDefault();
     setMsg({ type: '', text: '' });
@@ -116,7 +115,7 @@ function Dashboard({ user, onLogout }) {
       setForm(EMPTY);
       setEditingId(null);
       load();
-      setActiveTab('list'); // Automatically go to list after booking
+      setActiveTab('list');
     } catch (err) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -129,10 +128,11 @@ function Dashboard({ user, onLogout }) {
     setActiveTab('book'); 
   }
 
-  async function remove(id) {
-    if (!window.confirm('Delete this appointment?')) return;
+  async function cancelAppointment(a) {
+    if (!window.confirm('Cancel this appointment?')) return;
     try {
-      const d = await api.del(`appointments.php?id=${id}`);
+      const cancelForm = { ...a, status: 'Cancelled' };
+      const d = await api.put(`appointments.php?id=${a.id}`, cancelForm);
       setMsg({ type: 'ok', text: d.message });
       load();
     } catch (err) {
@@ -158,6 +158,13 @@ function Dashboard({ user, onLogout }) {
   const recent = appointments
     .filter(a => a.status !== 'Scheduled')
     .slice(0, 3);
+
+  // Helper function to prevent "Dr. Dr." display issues
+  const cleanName = (name) => {
+    if (!name) return '';
+    // If it starts with "Dr. Dr.", clean it up
+    return name.replace(/^(dr\.\s*)+/i, 'Dr. ');
+  };
 
   return (
     <div className="app-layout">
@@ -258,7 +265,7 @@ function Dashboard({ user, onLogout }) {
                         <span className="day">{new Date(upcoming.appointment_date).getDate()}</span>
                       </div>
                       <div className="upcoming-details">
-                        <h4>Dr. {upcoming.doctor_name}</h4>
+                        <h4>{cleanName(upcoming.doctor_name)}</h4>
                         <p>{upcoming.appointment_time} • {upcoming.reason}</p>
                       </div>
                       <span className="badge scheduled">Scheduled</span>
@@ -281,7 +288,7 @@ function Dashboard({ user, onLogout }) {
                         <li key={a.id} className="activity-item">
                           <div className={`activity-dot ${a.status.toLowerCase()}`} />
                           <div className="activity-details">
-                            <p><strong>{a.status}</strong> - Dr. {a.doctor_name}</p>
+                            <p><strong>{a.status}</strong> - {cleanName(a.doctor_name)}</p>
                             <span>{a.appointment_date} at {a.appointment_time}</span>
                           </div>
                         </li>
@@ -329,26 +336,20 @@ function Dashboard({ user, onLogout }) {
           {activeTab === 'book' && (
             <div className="tab-fade">
               <div className="page-header">
-                <h1>{editingId ? 'Edit appointment' : 'Book an appointment'}</h1>
+                <h1>{editingId ? 'Reschedule appointment' : 'Book an appointment'}</h1>
               </div>
               <div className="card">
                 <form onSubmit={submit} className="grid">
                   <label>Doctor
                     <select name="doctor_id" value={form.doctor_id} onChange={change} required>
                       <option value="">Choose a doctor</option>
-                      {doctors.map((d) => <option key={d.id} value={d.id}>{d.full_name} ({d.specialty})</option>)}
+                      {doctors.map((d) => <option key={d.id} value={d.id}>{cleanName(d.full_name)}</option>)}
                     </select>
                   </label>
                   <label>Date<input type="date" name="appointment_date" value={form.appointment_date} onChange={change} required /></label>
                   <label>Time<input type="time" name="appointment_time" value={form.appointment_time} onChange={change} min="08:00" max="17:00" required /></label>
                   <label>Reason for visit<input name="reason" value={form.reason} onChange={change} maxLength={255} required /></label>
-                  {editingId && (
-                    <label>Status
-                      <select name="status" value={form.status} onChange={change}>
-                        <option>Scheduled</option><option>Completed</option><option>Cancelled</option>
-                      </select>
-                    </label>
-                  )}
+                  
                   <div className="actions">
                     <button className="primary">{editingId ? 'Save changes' : 'Book appointment'}</button>
                     {editingId && (
@@ -387,12 +388,18 @@ function Dashboard({ user, onLogout }) {
                           <tr key={a.id}>
                             <td><strong>{a.appointment_date}</strong></td>
                             <td>{a.appointment_time}</td>
-                            <td>{a.doctor_name}<br /><small>{a.specialty}</small></td>
+                            <td>{cleanName(a.doctor_name)}</td>
                             <td>{a.reason}</td>
-                            <td><span className={`badge ${a.status.toLowerCase()}`}>{a.status}</span></td>
+                            <td><span className={`badge ${(a.status || 'Scheduled').toLowerCase()}`}>{a.status || 'Scheduled'}</span></td>
                             <td className="row-actions">
-                              <button className="link" onClick={() => startEdit(a)}>Edit</button>
-                              <button className="link danger" onClick={() => remove(a.id)}>Delete</button>
+                              {a.status === 'Scheduled' ? (
+                                <>
+                                  <button className="link" onClick={() => startEdit(a)}>Reschedule</button>
+                                  <button className="link danger" onClick={() => cancelAppointment(a)}>Cancel</button>
+                                </>
+                              ) : (
+                                <span className="sub" style={{ fontSize: '0.85rem' }}>No actions</span>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -415,8 +422,7 @@ function Dashboard({ user, onLogout }) {
                     <div key={d.id} className="action-card" style={{ cursor: 'default' }}>
                       <div className="action-icon">🩺</div>
                       <div>
-                        <h4>{d.full_name}</h4>
-                        <p>{d.specialty}</p>
+                        <h4>{cleanName(d.full_name)}</h4>
                       </div>
                     </div>
                   ))}
