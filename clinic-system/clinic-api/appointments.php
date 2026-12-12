@@ -27,6 +27,25 @@ function validated_fields(array $in): array {
     $check->execute([$doctorId]);
     if (!$check->fetch()) respond(['error' => 'That doctor does not exist.'], 422);
 
+    // --- 30-minute gap check ---------------------------------------------
+    // Reject if this doctor already has a non-cancelled appointment whose
+    // time is within 30 minutes of the requested slot on the same date.
+    $clash = db()->prepare(
+        'SELECT id, TIME_FORMAT(appointment_time, "%H:%i") AS t
+         FROM appointments
+         WHERE doctor_id = ?
+           AND appointment_date = ?
+           AND status <> "Cancelled"
+           AND ABS(TIME_TO_SEC(TIMEDIFF(appointment_time, ?))) < 1800'
+    );
+    $clash->execute([$doctorId, $date, $time]);
+    if ($existing = $clash->fetch()) {
+        respond([
+            'error' => "That time is too close to an existing booking ({$existing['t']}). Please leave at least 30 minutes between appointments."
+        ], 409);
+    }
+    // ---------------------------------------------------------------------
+
     return [$doctorId, $date, $time, $reason];
 }
 
